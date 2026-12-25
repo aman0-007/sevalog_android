@@ -1,5 +1,8 @@
 package tech.sai9.sevalog
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import org.junit.After
@@ -63,6 +66,17 @@ class ApiTest {
         assertEquals("SESSION_ENDED", failure { api.tasks() }.code)
         assertNull(sessions.session.value)
         assertFalse(folder.root.resolve("cache").exists())
+    }
+
+    @Test
+    fun `signing out while lists are loading leaves nothing on the phone`() = runBlocking {
+        repeat(100) {
+            sessions.save(session)
+            val loading = List(4) { launch(Dispatchers.IO) { runCatching { api.events(); api.dashboard() } } }
+            launch(Dispatchers.IO) { api.signOut() }.join()
+            loading.joinAll()
+            assertFalse(folder.root.resolve("cache").exists())
+        }
     }
 
     @Test

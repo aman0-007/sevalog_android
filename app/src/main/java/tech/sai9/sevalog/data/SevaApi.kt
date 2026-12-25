@@ -1,6 +1,9 @@
 package tech.sai9.sevalog.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -45,19 +48,25 @@ class SevaApi(
     @Serializable
     private data class Progress(val status: String, @SerialName("volunteer_remarks") val remarks: String)
 
+    private val cacheLock = Mutex()
+
     val session get() = sessions.session
 
     suspend fun signIn(email: String, password: String) {
         val answer = send("POST", "/auth/login", json.encodeToJsonElement(Credentials(email.trim(), password)), signedIn = false)
         val session = json.decodeFromJsonElement<Session>(answer.data)
         if (session.user.role != "volunteer") throw ApiException("This app is for volunteers. Admins please use the website.")
-        clearCache()
-        sessions.save(session)
+        changeSession { sessions.save(session) }
     }
 
-    suspend fun signOut() {
-        sessions.clear()
-        clearCache()
+    suspend fun signOut() = changeSession { sessions.clear() }
+
+    /** The saved lists belong to one person. They go first, and leaving the screen does not stop this. */
+    private suspend fun changeSession(change: () -> Unit) = withContext(NonCancellable + Dispatchers.IO) {
+        cacheLock.withLock {
+            cache.deleteRecursively()
+            change()
+        }
     }
 
     suspend fun requestPasswordReset(email: String): String =
@@ -94,10 +103,15 @@ class SevaApi(
             val data = send("GET", path).data
             val value = json.decodeFromJsonElement<T>(data)
             withContext(Dispatchers.IO) {
-                // Not after somebody signed out in the meantime
-                if (sessions.session.value?.token == token) {
-                    cache.mkdirs()
-                    file.writeText(data.toString())
+                cacheLock.withLock {
+                    // Not when nobody is signed in, or somebody signed out in the meantime
+                    if (token != null && sessions.session.value?.token == token) {
+                        // A full phone must not stop the app from showing the answer
+                        runCatching {
+                            cache.mkdirs()
+                            file.writeText(data.toString())
+                        }
+                    }
                 }
             }
             Fetched(value)
@@ -132,10 +146,6 @@ class SevaApi(
             if (envelope?.message != null) throw ApiException(envelope.message, envelope.code)
             throw if (status == 429) ApiException("Too many attempts. Please wait a few minutes.") else ApiException("SevaLog is not available right now. Please try again later.")
         }
-
-    private suspend fun clearCache() {
-        withContext(Dispatchers.IO) { cache.deleteRecursively() }
-    }
 
     private companion object {
         val JSON_TYPE = "application/json".toMediaType()
