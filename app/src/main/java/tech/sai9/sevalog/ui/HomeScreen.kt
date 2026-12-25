@@ -1,29 +1,22 @@
 package tech.sai9.sevalog.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material.icons.outlined.SystemUpdate
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import tech.sai9.sevalog.data.Badge
 import tech.sai9.sevalog.data.EventLists
-import tech.sai9.sevalog.data.Impact
 import tech.sai9.sevalog.data.User
 
 @Composable
@@ -44,6 +37,11 @@ fun HomeScreen(user: User, model: VolunteerViewModel, onEvent: (String) -> Unit,
             }
         }
         item(key = "impact") { ImpactCard(dashboard.impact) }
+        val badges = dashboard.impact.badges
+        if (badges.isNotEmpty()) {
+            item(key = "badges-title") { SectionTitle("My badges") }
+            item(key = "badges") { Badges(badges) }
+        }
 
         val lists = EventLists(model.events.value.orEmpty(), now)
         item(key = "mine-title") { SectionTitle("My next events") }
@@ -61,28 +59,7 @@ fun HomeScreen(user: User, model: VolunteerViewModel, onEvent: (String) -> Unit,
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ImpactCard(impact: Impact) {
-    Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(20.dp)) {
-        Column(Modifier.fillMaxWidth().padding(20.dp), Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
-                Figure(hoursText(impact.hours), "hours of seva")
-                Figure(impact.activities.toString(), if (impact.activities == 1) "activity" else "activities")
-            }
-            val missing = impact.nextRankHours?.minus(impact.hours)?.takeIf { it > 0 }
-            val rank = listOfNotNull(impact.rank?.let { "Rank: $it" }, missing?.let { "${hoursLabel(it)} to the next rank" })
-            if (rank.isNotEmpty()) Text(rank.joinToString("  •  "), style = MaterialTheme.typography.bodyMedium)
-            if (impact.badges.isNotEmpty()) FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) { impact.badges.forEach { Pill(it.name, Tone.Info) } }
-        }
-    }
-}
-
-@Composable
-private fun Figure(value: String, label: String) {
-    Column {
-        Text(value, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-        Text(label, style = MaterialTheme.typography.bodyMedium)
-    }
-}
+private fun Badges(badges: List<Badge>) = FlowRow(
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+) { badges.forEach { Pill(it.name, Tone.Warning) } }

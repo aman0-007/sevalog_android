@@ -1,5 +1,10 @@
 package tech.sai9.sevalog
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -9,9 +14,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
@@ -21,8 +29,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import tech.sai9.sevalog.data.Impact
 import tech.sai9.sevalog.data.QrCode
 import tech.sai9.sevalog.data.Updates
+import tech.sai9.sevalog.ui.ImpactCard
 import tech.sai9.sevalog.ui.ScanResult
 import tech.sai9.sevalog.ui.ScanState
 import tech.sai9.sevalog.ui.ScannerOverlay
@@ -72,7 +82,7 @@ class ScreensTest {
         sessions.save(session)
         model = VolunteerViewModel(api, Updates(server.url, 1))
         compose.setContent { SevaTheme { VolunteerApp(user, model, AppLock(sessions)) } }
-        waitFor("hours of seva")
+        waitFor("Your Global Impact")
         waitFor("Community Wall Painting")
     }
 
@@ -96,6 +106,7 @@ class ScreensTest {
         waitFor("Version 1.2.0 is available.")
         compose.onNodeWithText("12.5").assertIsDisplayed()
         compose.onNodeWithText("Check in now").assertIsDisplayed()
+        compose.onNodeWithText("2.5").assertIsDisplayed() // hours to the next rank
         server.answers["POST /auth/resend-verification"] = FakeServer.ok("null", "We sent you a new link.")
         compose.onNodeWithText("Send again").performClick()
         waitFor("We sent you a new link.")
@@ -162,6 +173,36 @@ class ScreensTest {
         assertEquals(1, compose.runOnIdle { if (model.scan is ScanState.Failed) 1 else 0 })
         assertEquals(2, server.sent("POST /volunteer/events/check-in").size)
     }
+
+    private fun impactCards(name: String) {
+        compose.setContent {
+            SevaTheme {
+                Column(Modifier.padding(16.dp), Arrangement.spacedBy(16.dp)) {
+                    ImpactCard(Impact(rank = "Neev Initiate", nextRankHours = 15.0))
+                    ImpactCard(Impact(18, 37.25, "Guiding Light", 45.0))
+                    ImpactCard(Impact(132, 1204.75, "Neev Visionary", null))
+                }
+            }
+        }
+        compose.onNodeWithText("MAX").assertIsDisplayed()
+        picture(name)
+        for (text in listOf("1204.75", "132", "37.25")) {
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(text).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
+            assertFalse("$text is cut off", layouts.single().hasVisualOverflow)
+        }
+    }
+
+    @Test
+    fun `impact card in its other states`() = impactCards("impact")
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    fun `impact card on a common phone`() = impactCards("impact-360")
+
+    @Test
+    @Config(qualifiers = "w320dp-h1200dp-xhdpi", fontScale = 1.3f)
+    fun `impact card on a small phone with large text`() = impactCards("impact-small")
 
     @Test
     fun `scanner frame`() {
