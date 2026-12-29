@@ -86,6 +86,9 @@ class SevaApi(
     suspend fun tasks(): Fetched<List<Task>> = fetch("/volunteer/tasks")
     suspend fun certificates(): Fetched<List<Certificate>> = fetch("/volunteer/certificates")
 
+    suspend fun feed(): Fetched<List<FeedPost>> = fetch("/volunteer/feed?limit=15")
+    suspend fun leaderboard(board: Board): Fetched<List<Ranking>> = fetch("/volunteer/leaderboard?type=${board.type}")
+
     suspend fun register(eventId: String): String = send("POST", "/volunteer/events/$eventId/register").message.orEmpty()
     suspend fun withdraw(eventId: String): String = send("POST", "/volunteer/events/$eventId/withdraw").message.orEmpty()
 
@@ -98,7 +101,7 @@ class SevaApi(
     /** Without a connection the last answer is shown, for example at an event with bad reception. */
     private suspend inline fun <reified T> fetch(path: String): Fetched<T> {
         val token = sessions.session.value?.token
-        val file = File(cache, path.trim('/').replace('/', '-') + ".json")
+        val file = File(cache, path.trim('/').replace(Regex("[^a-z0-9]"), "-") + ".json")
         return try {
             val data = send("GET", path).data
             val value = json.decodeFromJsonElement<T>(data)

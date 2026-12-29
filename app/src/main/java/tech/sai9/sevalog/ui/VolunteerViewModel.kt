@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import tech.sai9.sevalog.data.Attendance
+import tech.sai9.sevalog.data.Board
 import tech.sai9.sevalog.data.Fetched
 import tech.sai9.sevalog.data.QrCode
 import tech.sai9.sevalog.data.SevaApi
@@ -24,9 +25,9 @@ fun messageOf(error: Exception): String = when (error) {
 }
 
 /** One list or page of data: keeps the old content while it loads again. */
-class Loader<T>(private val scope: CoroutineScope, private val fetch: suspend () -> Fetched<T>) {
-    var value by mutableStateOf<T?>(null)
-        private set
+class Loader<out T>(private val scope: CoroutineScope, private val fetch: suspend () -> Fetched<T>) {
+    private val latest = mutableStateOf<T?>(null)
+    val value: T? get() = latest.value
     var error by mutableStateOf<String?>(null)
         private set
     var loading by mutableStateOf(false)
@@ -36,13 +37,18 @@ class Loader<T>(private val scope: CoroutineScope, private val fetch: suspend ()
         private set
     private var job: Job? = null
 
+    /** For pages that few people open: loads when it is shown for the first time. */
+    fun loadOnce() {
+        if (value == null && !loading) refresh()
+    }
+
     fun refresh() {
         job?.cancel()
         job = scope.launch {
             loading = true
             try {
                 val answer = fetch()
-                value = answer.value
+                latest.value = answer.value
                 saved = answer.saved
                 error = null
             } catch (e: CancellationException) {
@@ -68,6 +74,8 @@ class VolunteerViewModel(private val api: SevaApi, private val updates: Updates)
     val events = Loader(viewModelScope, api::events)
     val tasks = Loader(viewModelScope, api::tasks)
     val certificates = Loader(viewModelScope, api::certificates)
+    val feed = Loader(viewModelScope, api::feed)
+    val boards = Board.entries.associateWith { board -> Loader(viewModelScope) { api.leaderboard(board) } }
 
     var update by mutableStateOf<Updates.Release?>(null)
         private set
@@ -87,7 +95,8 @@ class VolunteerViewModel(private val api: SevaApi, private val updates: Updates)
     }
 
     fun refreshAll() {
-        listOf(dashboard, events, tasks, certificates).forEach { it.refresh() }
+        listOf(dashboard, events, tasks, certificates, feed).forEach { it.refresh() }
+        boards.values.filter { it.value != null }.forEach { it.refresh() }
         viewModelScope.launch { quietly { api.refreshUser() } }
     }
 

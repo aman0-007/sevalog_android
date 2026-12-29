@@ -1,79 +1,91 @@
 package tech.sai9.sevalog.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.SystemUpdate
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import tech.sai9.sevalog.AppLock
 import tech.sai9.sevalog.BuildConfig
+import tech.sai9.sevalog.R
 import tech.sai9.sevalog.data.User
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(user: User, model: VolunteerViewModel, lock: AppLock?, onClose: () -> Unit) {
     val context = LocalContext.current
-    Scaffold(topBar = {
-        TopAppBar(
-            title = { Text("My account", fontWeight = FontWeight.Bold) },
-            navigationIcon = { IconButton(onClose) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") } },
-        )
-    }) { padding ->
-        Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
-            SevaCard {
-                Text("${user.firstName} ${user.lastName}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(user.email, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    var askSignOut by remember { mutableStateOf(false) }
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 6.dp), Alignment.Center) {
+                RoundButton(R.drawable.ic_chevron_left, "Back", onClose, Modifier.align(Alignment.CenterStart))
+                Text("My account", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             }
-            if (lock != null) SevaCard {
-                Row(
-                    Modifier.fillMaxWidth().toggleable(lock.enabled, role = Role.Switch, onValueChange = lock::enable),
-                    Arrangement.spacedBy(16.dp),
-                    Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Lock the app", fontWeight = FontWeight.Bold)
-                        Text("Ask for your fingerprint, face or PIN", style = MaterialTheme.typography.bodyMedium)
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).widthIn(max = MAX_WIDTH).navigationBarsPadding().padding(16.dp),
+                Arrangement.spacedBy(16.dp),
+                Alignment.CenterHorizontally,
+            ) {
+                Avatar(user.firstName.take(1).uppercase(), 88)
+                Column(Modifier.padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("${user.firstName} ${user.lastName}", style = MaterialTheme.typography.headlineSmall)
+                    Text(user.email, style = MaterialTheme.typography.bodyMedium, color = muted)
+                }
+                model.update?.let { release ->
+                    Notice("Version ${release.versionName} is available.", R.drawable.ic_download, "Download") { context.openWith(model.updateUrl.toUri()) }
+                }
+                if (lock != null) Group({
+                    Box(Modifier.toggleable(lock.enabled, role = Role.Switch, onValueChange = lock::enable)) {
+                        GroupRow(R.drawable.ic_lock, "Lock the app", "Ask for your fingerprint, face or PIN", trailing = { SwitchFace(lock.enabled) })
                     }
-                    Switch(lock.enabled, null)
-                }
+                })
+                Group(
+                    {
+                        GroupRow(R.drawable.ic_user_round_pen, "Profile and password", "Change them on the website", onClick = {
+                            context.openPage("${BuildConfig.WEB_URL}/frontend/volunteer/dashboard.html")
+                        })
+                    },
+                    {
+                        GroupRow(R.drawable.ic_shield_check, "How we handle your data", tone = Tone.Good, onClick = {
+                            context.openPage("${BuildConfig.WEB_URL}/frontend/privacy.html")
+                        })
+                    },
+                )
+                SevaButton("Sign Out", kind = ButtonKind.Danger, icon = R.drawable.ic_log_out) { askSignOut = true }
+                Text("SevaLog ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = muted)
             }
-            model.update?.let { release ->
-                Notice("Version ${release.versionName} is available.", Icons.Outlined.SystemUpdate) {
-                    TextButton({ context.openWith(model.updateUrl.toUri()) }) { Text("Download") }
-                }
-            }
-            SevaCard {
-                Text("Profile and password", fontWeight = FontWeight.Bold)
-                Text("Change them on the website, under your account settings.", style = MaterialTheme.typography.bodyMedium)
-                TextButton({ context.openPage("${BuildConfig.WEB_URL}/frontend/volunteer/dashboard.html") }) { Text("Open Website") }
-                TextButton({ context.openPage("${BuildConfig.WEB_URL}/frontend/privacy.html") }) { Text("How we handle your data") }
-            }
-            OutlinedButton({ model.signOut() }, Modifier.fillMaxWidth()) { Text("Sign Out", color = MaterialTheme.colorScheme.error) }
-            Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+    if (askSignOut) Confirm(
+        "Sign out?", "You need your email address and password to come back.", "Sign Out",
+        onConfirm = {
+            askSignOut = false
+            model.signOut()
+        },
+        onDismiss = { askSignOut = false },
+    )
 }

@@ -88,7 +88,6 @@ dependencies {
     implementation(libs.lifecycle.compose)
     implementation(libs.lifecycle.viewmodel)
     implementation(libs.material3)
-    implementation(libs.icons)
     implementation(libs.runtime.livedata)
     implementation(libs.camera.camera2)
     implementation(libs.camera.view)

@@ -11,11 +11,19 @@ import java.util.Locale
 private fun format(pattern: String) = DateTimeFormatter.ofPattern(pattern, Locale.ENGLISH).withZone(INDIA)
 
 private val DAY = format("EEE, d MMM yyyy")
+private val LONG_DAY = format("EEEE, d MMMM")
+private val WEEKDAY = format("EEE")
+private val MONTH = format("MMM")
+private val DAY_NUMBER = format("dd")
 private val TIME = format("h:mm a")
 private val DAY_AND_TIME = format("d MMM, h:mm a")
 
 fun Event.dayText(): String = DAY.format(startsAt)
 fun Event.timeText(): String = listOfNotNull(startTime?.let { startsAt }, endTime?.let { endsAt }).joinToString(" – ") { TIME.format(it) }
+fun Event.monthText(): String = MONTH.format(startsAt).uppercase()
+fun Event.dayNumber(): String = DAY_NUMBER.format(startsAt)
+fun Event.weekdayText(): String = WEEKDAY.format(startsAt)
+fun Instant.longDayText(): String = LONG_DAY.format(this)
 fun Instant.dayText(): String = DAY.format(this)
 fun Instant.dayAndTimeText(): String = DAY_AND_TIME.format(this)
 

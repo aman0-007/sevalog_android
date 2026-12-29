@@ -52,6 +52,12 @@ class FakeServer : AutoCloseable {
         "GET /volunteer/events" to ok("[]"),
         "GET /volunteer/tasks" to ok("[]"),
         "GET /volunteer/certificates" to ok("[]"),
+        "GET /volunteer/feed" to ok("""[{"log_id":7,"action":"Earned the \"The First Brick\" badge! 🎉","timestamp":"2026-12-25T09:00:00.000Z","first_name":"Ravi","last_name_initial":"S","event_title":null},
+            {"log_id":6,"action":"Event Published","timestamp":"2026-12-24T09:00:00.000Z","first_name":"Meera","last_name_initial":"D","event_title":"Study Material Drive"}]"""),
+        "GET /volunteer/leaderboard" to ok("""[{"first_name":"Meera","last_name_initial":"D","group_tag":"Global","total_hours":"42.50","is_me":false},
+            {"first_name":"Ravi","last_name_initial":"S","group_tag":"Global","total_hours":"30.00","is_me":false},
+            {"first_name":"Asha","last_name_initial":"R","group_tag":"Global","total_hours":"12.50","is_me":true},
+            {"first_name":"Omar","last_name_initial":"K","group_tag":"Global","total_hours":"3.00","is_me":false}]"""),
     )
 
     init {

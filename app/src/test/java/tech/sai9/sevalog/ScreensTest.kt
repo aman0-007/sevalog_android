@@ -1,14 +1,21 @@
 package tech.sai9.sevalog
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -78,6 +85,9 @@ class ScreensTest {
     private fun until(condition: () -> Boolean) = compose.waitUntil(5_000) { compose.waitForIdle(); condition() }
     private fun picture(name: String) = compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
 
+    /** A sheet is a window of its own. */
+    private fun sheetPicture(name: String) = compose.onNode(isDialog()).captureRoboImage("build/outputs/roborazzi/$name.png")
+
     private fun openApp(user: tech.sai9.sevalog.data.User = volunteer) {
         sessions.save(session)
         model = VolunteerViewModel(api, Updates(server.url, 1))
@@ -90,11 +100,11 @@ class ScreensTest {
     fun `signing in`() {
         server.answers["POST /auth/login"] = FakeServer.error(401, "Invalid email or password.", "INVALID_CREDENTIALS")
         compose.setContent { SevaTheme { SignInScreen(api) } }
-        compose.onNodeWithText("Sign In").performClick()
+        compose.onNodeWithText("Sign In to Dashboard").performClick()
         compose.onNodeWithText("Please enter your email address and password.").assertIsDisplayed()
-        compose.onNodeWithText("Email address").performTextInput("asha@example.org")
-        compose.onNodeWithText("Password").performTextInput("secret")
-        compose.onNodeWithText("Sign In").performClick()
+        compose.onNodeWithContentDescription("Email address").performTextInput("asha@example.org")
+        compose.onNodeWithContentDescription("Password").performTextInput("secret")
+        compose.onNodeWithText("Sign In to Dashboard").performClick()
         waitFor("Invalid email or password.")
         picture("sign-in")
     }
@@ -122,6 +132,7 @@ class ScreensTest {
         picture("events")
         compose.onNodeWithText("Study Material Drive").performClick()
         waitFor("Bring water.")
+        sheetPicture("event")
         compose.onNodeWithText("Register").performClick()
         until { server.sent("POST /volunteer/events/e2/register").size == 1 }
         until { server.sent("GET /volunteer/events").size >= 2 }
@@ -132,11 +143,14 @@ class ScreensTest {
         openApp()
         compose.onNodeWithText("Tasks").performClick()
         waitFor("Design the event poster")
-        compose.onNodeWithText("Public tasks").assertIsDisplayed()
+        compose.onNodeWithText("Public Tasks").performClick()
+        waitFor("Call the donors")
+        compose.onNodeWithText("My Tasks").performClick()
+        waitFor("Design the event poster")
         picture("tasks")
         compose.onNodeWithText("Design the event poster").performClick()
         waitFor("Please use a larger title.")
-        compose.onNodeWithText("What did you do?").performTextInput("Done")
+        compose.onNodeWithContentDescription("What did you do?").performTextInput("Done")
         server.answers["PATCH /volunteer/tasks/t1/progress"] = FakeServer.ok("{}", "Task updated.")
         compose.onNodeWithText("Submit for Review").performClick()
         until { server.sent("PATCH /volunteer/tasks/t1/progress").isNotEmpty() }
@@ -144,15 +158,73 @@ class ScreensTest {
     }
 
     @Test
+    fun `community stream and ranking`() {
+        openApp()
+        compose.onAllNodesWithText("Community").onLast().performClick()
+        waitFor("Ravi S. earned the \"The First Brick\" badge")
+        compose.onNodeWithText("Meera D. published an event").assertIsDisplayed()
+        picture("community")
+        assertEquals(0, server.sent("GET /volunteer/leaderboard").size)
+        compose.onNodeWithText("Top Changemakers").performClick()
+        waitFor("Asha R. (you)")
+        picture("ranking")
+        compose.onNodeWithText("City").performClick()
+        until { server.sent("GET /volunteer/leaderboard").last().url.queryParameter("type") == "city" }
+    }
+
+    @Test
+    fun `the title moves into the header, and a second tap goes back to the top`() {
+        openApp()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(6)
+        picture("scrolled")
+        compose.onNodeWithText("Dashboard").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Hello, Asha").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun `dark mode`() {
+        openApp()
+        picture("dashboard-dark")
+        compose.onNodeWithText("Events").performClick()
+        picture("events-dark")
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-xhdpi", fontScale = 1.3f)
+    fun `small phone with large text`() {
+        openApp()
+        picture("dashboard-small")
+        compose.onNodeWithText("Events").performClick()
+        picture("events-small")
+    }
+
+    @Test
+    fun `loading and no connection`() {
+        server.answers["GET /volunteer/tasks"] = mockwebserver3.MockResponse(code = 502)
+        openApp()
+        compose.onNodeWithText("Tasks").performClick()
+        waitFor("Try again")
+        picture("error")
+    }
+
+    @Test
     fun `certificates and signing out`() {
         openApp()
-        compose.onNodeWithText("Certificates").performClick()
+        compose.onNodeWithText("Documents").performClick()
         waitFor("Share")
-        picture("certificates")
+        compose.onNodeWithText("12.5 / 60 hrs").assertIsDisplayed()
+        picture("documents")
         compose.onNodeWithContentDescription("My account").performClick()
         waitFor("Asha Rao")
         picture("account")
         compose.onNodeWithText("Sign Out").performClick()
+        compose.onNodeWithText("Go Back").performClick()
+        assertEquals(session.token, sessions.session.value?.token)
+        compose.onNodeWithText("Sign Out").performClick()
+        compose.onNodeWithText("Sign out?").assertIsDisplayed()
+        compose.onAllNodesWithText("Sign Out").onLast().performClick()
         until { sessions.session.value == null }
         assertNull(sessions.session.value)
     }
@@ -206,7 +278,7 @@ class ScreensTest {
 
     @Test
     fun `scanner frame`() {
-        compose.setContent { SevaTheme { ScannerOverlay(sending = false, torchOn = false, {}, {}) } }
+        compose.setContent { SevaTheme { Box(Modifier.background(Color(0xFF6B5B4B))) { ScannerOverlay(sending = false, torchOn = false, {}, {}) } } }
         picture("scanner")
     }
 

@@ -1,20 +1,27 @@
 package tech.sai9.sevalog.ui
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.mlkit.vision.MlKitAnalyzer
 import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,19 +31,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.FlashOff
-import androidx.compose.material.icons.filled.FlashOn
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material3.Button
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,11 +49,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -64,6 +77,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
+import tech.sai9.sevalog.R
 import tech.sai9.sevalog.data.QrCode
 
 @Composable
@@ -86,11 +100,13 @@ fun ScanScreen(model: VolunteerViewModel, onClose: () -> Unit) {
     when {
         state is ScanState.Done || state is ScanState.Failed -> ScanResult(state, onAgain = model::startScan, onClose = onClose)
         !allowed -> Message(onClose) {
-            Text("The camera is needed to scan the check-in code.", textAlign = TextAlign.Center)
-            Button({ ask.launch(Manifest.permission.CAMERA) }) { Text("Allow Camera") }
-            OutlinedButton({
+            IconTile(R.drawable.ic_camera, size = 88.dp)
+            Text("Allow the camera", style = MaterialTheme.typography.headlineSmall)
+            Text("The camera is needed to scan the check-in code. No picture is stored.", textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SevaButton("Allow Camera", icon = R.drawable.ic_camera) { ask.launch(Manifest.permission.CAMERA) }
+            SevaButton("Open Phone Settings", kind = ButtonKind.Secondary) {
                 context.openWith(Uri.fromParts("package", context.packageName, null), Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-            }) { Text("Open Phone Settings") }
+            }
         }
         else -> Scanner(sending = state == ScanState.Sending, onCode = model::onCode, onClose = onClose)
     }
@@ -136,40 +152,68 @@ private fun Scanner(sending: Boolean, onCode: (String) -> Unit, onClose: () -> U
     }
 }
 
+private val FRAME = 264.dp
+
 @Composable
 fun ScannerOverlay(sending: Boolean, torchOn: Boolean, onTorch: () -> Unit, onClose: () -> Unit) {
-    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.SpaceBetween) {
-            RoundButton(onClose) { Icon(Icons.Outlined.Close, "Close scanner") }
-            RoundButton(onTorch) { Icon(if (torchOn) Icons.Filled.FlashOn else Icons.Filled.FlashOff, if (torchOn) "Turn light off" else "Turn light on") }
-        }
-        Box(Modifier.align(Alignment.Center).size(260.dp).border(4.dp, Color.White, RoundedCornerShape(28.dp)), Alignment.Center) {
-            if (sending) CircularProgressIndicator(color = Color.White)
-        }
-        Surface(Modifier.align(Alignment.BottomCenter).padding(32.dp), RoundedCornerShape(16.dp), Color.Black.copy(alpha = 0.7f), Color.White) {
+    val pulse by rememberInfiniteTransition(label = "frame").animateFloat(1f, 1.035f, infiniteRepeatable(tween(1_100), RepeatMode.Reverse), label = "frame")
+    Box(
+        Modifier.fillMaxSize().drawBehind {
+            // Everything around the frame is darker
+            val side = FRAME.toPx()
+            val area = RoundRect(Rect(Offset((size.width - side) / 2, (size.height - side) / 2), Size(side, side)), CornerRadius(34.dp.toPx()))
+            clipPath(Path().apply { addRoundRect(area) }, ClipOp.Difference) { drawRect(Color.Black.copy(alpha = 0.55f)) }
+        },
+    ) {
+        Canvas(
+            Modifier.align(Alignment.Center).size(FRAME).graphicsLayer {
+                scaleX = pulse
+                scaleY = pulse
+            },
+        ) { corners() }
+        if (sending) CircularProgressIndicator(Modifier.align(Alignment.Center), Color.White)
+        Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+            val glass = Color.Black.copy(alpha = 0.55f)
+            Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                RoundButton(R.drawable.ic_x, "Close scanner", onClose, background = glass, tint = Color.White)
+                Text("Scan QR code", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                RoundButton(
+                    if (torchOn) R.drawable.ic_zap else R.drawable.ic_zap_off, if (torchOn) "Turn light off" else "Turn light on", onTorch,
+                    background = if (torchOn) Color.White else glass, tint = if (torchOn) Color.Black else Color.White,
+                )
+            }
             Text(
                 if (sending) "One moment..." else "Point the camera at the QR code on the coordinator's screen",
-                Modifier.padding(16.dp), textAlign = TextAlign.Center,
+                Modifier.align(Alignment.BottomCenter).padding(32.dp).background(glass, RoundedCornerShape(18.dp)).padding(horizontal = 20.dp, vertical = 14.dp),
+                color = Color.White, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
             )
         }
     }
 }
 
-@Composable
-private fun RoundButton(onClick: () -> Unit, icon: @Composable () -> Unit) {
-    Surface(shape = RoundedCornerShape(50), color = Color.Black.copy(alpha = 0.6f), contentColor = Color.White) { IconButton(onClick, content = icon) }
+/** Four white corners */
+private fun DrawScope.corners() {
+    val length = 30.dp.toPx()
+    val radius = 34.dp.toPx()
+    val path = Path().apply {
+        moveTo(0f, radius + length)
+        lineTo(0f, radius)
+        quadraticTo(0f, 0f, radius, 0f)
+        lineTo(radius + length, 0f)
+    }
+    repeat(4) { rotate(90f * it) { drawPath(path, Color.White, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round)) } }
 }
 
 @Composable
 fun ScanResult(state: ScanState, onAgain: () -> Unit, onClose: () -> Unit) = Message(onClose) {
     when (state) {
         is ScanState.Done -> {
-            Icon(Icons.Filled.CheckCircle, null, Modifier.size(96.dp), tint = MaterialTheme.colorScheme.tertiary)
+            ResultMark(R.drawable.ic_circle_check, Tone.Good)
             Text(
                 if (state.action == QrCode.Action.CheckIn) "You are checked in" else "You are checked out",
-                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center,
             )
-            state.eventTitle?.let { Text(it, textAlign = TextAlign.Center) }
+            state.eventTitle?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center) }
             val hours = state.hours
             Text(
                 when {
@@ -177,29 +221,43 @@ fun ScanResult(state: ScanState, onAgain: () -> Unit, onClose: () -> Unit) = Mes
                     hours != null && hours > 0 -> "${hoursLabel(hours)} credited. Thank you for your seva!"
                     else -> "Thank you for your seva!"
                 },
-                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
             )
-            Button(onClose) { Text("Done") }
+            SevaButton("Done", Modifier.padding(top = 12.dp), onClick = onClose)
         }
         is ScanState.Failed -> {
-            Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(96.dp), tint = MaterialTheme.colorScheme.error)
-            Text(state.message, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-            Button(onAgain) { Text("Scan Again") }
+            ResultMark(R.drawable.ic_circle_alert, Tone.Bad)
+            Text("That did not work", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+            Text(state.message, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            SevaButton("Scan Again", Modifier.padding(top = 12.dp), onClick = onAgain)
         }
         else -> Unit
     }
+}
+
+/** Springs into place */
+@Composable
+private fun ResultMark(@DrawableRes icon: Int, tone: Tone) {
+    val scale = remember { Animatable(0.4f) }
+    LaunchedEffect(Unit) { scale.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 300f)) }
+    Box(
+        Modifier.graphicsLayer {
+            scaleX = scale.value
+            scaleY = scale.value
+        },
+    ) { IconTile(icon, tone, 104.dp) }
 }
 
 @Composable
 private fun Message(onClose: () -> Unit, content: @Composable () -> Unit) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.safeDrawingPadding()) {
-            IconButton(onClose, Modifier.padding(8.dp)) { Icon(Icons.Outlined.Close, "Close") }
             Column(
-                Modifier.fillMaxSize().padding(32.dp),
-                Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                Modifier.align(Alignment.Center).widthIn(max = 440.dp).verticalScroll(rememberScrollState()).padding(32.dp),
+                Arrangement.spacedBy(14.dp),
                 Alignment.CenterHorizontally,
             ) { content() }
+            RoundButton(R.drawable.ic_x, "Close", onClose, Modifier.padding(8.dp), MaterialTheme.colorScheme.surfaceContainerHigh)
         }
     }
 }

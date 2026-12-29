@@ -111,3 +111,39 @@ data class Certificate(
     @SerialName("issued_at") val issuedAt: String? = null,
     @SerialName("event_title") val title: String? = null,
 )
+
+/** People in the community are shown as "Ravi S." */
+interface Person {
+    val firstName: String?
+    val lastInitial: String?
+    val shownName: String get() = listOfNotNull(firstName ?: "Volunteer", lastInitial?.takeIf { it.isNotBlank() }?.let { "$it." }).joinToString(" ")
+}
+
+@Serializable
+data class FeedPost(
+    val action: String,
+    val timestamp: String? = null,
+    @SerialName("first_name") override val firstName: String? = null,
+    @SerialName("last_name_initial") override val lastInitial: String? = null,
+    @SerialName("event_title") val eventTitle: String? = null,
+) : Person {
+    /** Follows the name: "Meera D. published an event" */
+    val sentence: String get() = when (action) {
+        "Event Published" -> "published an event"
+        "Event Completed" -> "completed an event"
+        "Event Cancelled" -> "cancelled an event"
+        else -> action.replaceFirstChar { it.lowercase() }
+    }
+}
+
+@Serializable
+data class Ranking(
+    @SerialName("first_name") override val firstName: String? = null,
+    @SerialName("last_name_initial") override val lastInitial: String? = null,
+    @SerialName("group_tag") val group: String? = null,
+    @SerialName("total_hours") val hours: Double = 0.0,
+    @SerialName("is_me") val isMe: Boolean = false,
+) : Person
+
+/** The value is the name in the API. */
+enum class Board(val type: String, val label: String) { Global("global", "Global"), City("city", "City"), College("college", "College") }

@@ -57,10 +57,15 @@ data/EventRules.kt      what a volunteer can do with an event, as on the website
 data/QrCode.kt          tells check-in from check-out codes
 data/Updates.kt         looks for a newer version
 ui/VolunteerViewModel   the state shared by all screens
+ui/Theme.kt             colours and font of the website
+ui/Common.kt            cards, buttons, fields, segments: use these for new screens
+ui/Page.kt              large title, header, pull to refresh, loading and errors
+ui/BottomNavigation.kt  the floating bar of the website
 ui/*Screen.kt           one file per screen
 ```
 
 - The server decides. The app only hides buttons that would be refused.
 - Event times are Indian times, wherever the phone is.
 - ML Kit reads the code on the phone. No camera picture is stored or sent.
+- Icons are from [Lucide](https://lucide.dev), as on the website, and stored in `res/drawable`. The font is Plus Jakarta Sans. Their licences are in `assets/licenses`.
 - The application ID `tech.sai9.sevalog` identifies the app on every phone. Changing it creates a different app.

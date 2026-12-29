@@ -19,9 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import tech.sai9.sevalog.R
 import tech.sai9.sevalog.data.Impact
 
 // The colours of .impact-hero-panel on the website. The card looks the same in dark mode there too.
@@ -54,7 +52,7 @@ private val PanelEnd = Color(0xFF312E81)
 private val IndigoGlow = Color(0x666366F1)
 private val PinkGlow = Color(0x4DEC4899)
 private val RingFill = Color(0xFF10B981)
-private val PanelShape = RoundedCornerShape(20.dp)
+private val PanelShape = RoundedCornerShape(24.dp)
 
 /** Hours, activities, and the ring that fills up to the next rank, as on the website's dashboard. */
 @Composable
@@ -106,7 +104,7 @@ private fun RankPill(rank: String) {
         Arrangement.spacedBy(6.dp),
         Alignment.CenterVertically,
     ) {
-        Icon(Icons.Outlined.Shield, null, Modifier.size(14.dp), tint = Color.White)
+        SevaIcon(R.drawable.ic_shield, size = 14.dp, tint = Color.White)
         Text(rank.uppercase(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
     }
 }

@@ -1,32 +1,18 @@
 package tech.sai9.sevalog.ui
 
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,9 +25,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import kotlinx.coroutines.delay
+import tech.sai9.sevalog.R
 import tech.sai9.sevalog.data.Event
 import tech.sai9.sevalog.data.EventLists
 import tech.sai9.sevalog.data.EventState
@@ -62,46 +51,48 @@ fun rememberNow(): Instant {
     return now
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EventsScreen(model: VolunteerViewModel, onEvent: (String) -> Unit, modifier: Modifier = Modifier) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+fun EventsScreen(model: VolunteerViewModel, frame: PageFrame, onEvent: (String) -> Unit) {
+    var view by rememberSaveable { mutableIntStateOf(0) }
     val now = rememberNow()
-    Column(modifier) {
-        PrimaryTabRow(tab) {
-            listOf("Upcoming", "My events", "Past").forEachIndexed { i, label -> Tab(tab == i, { tab = i }, text = { Text(label) }) }
-        }
-        LoadedList(model.events) { events ->
-            val lists = EventLists(events, now)
-            val shown = when (tab) {
-                0 -> lists.upcoming
-                1 -> lists.mine
-                else -> lists.past
+    Page(frame, "Events", model.events, controls = { Segments(listOf("Upcoming", "My events", "Past"), view) { view = it } }) { events ->
+        val lists = EventLists(events, now)
+        val shown = listOf(lists.upcoming, lists.mine, lists.past)[view]
+        items(shown, key = { it.id }) { EventCard(it, now, Modifier.animateItem()) { onEvent(it.id) } }
+        if (shown.isEmpty()) item(key = "empty") {
+            when (view) {
+                0 -> EmptyState(R.drawable.ic_calendar, "No upcoming events", "New seva drives appear here. Please check back soon.")
+                1 -> EmptyState(R.drawable.ic_calendar, "Nothing planned yet", "You have not signed up for an event yet.", "Find an event") { view = 0 }
+                else -> EmptyState(R.drawable.ic_calendar, "No past events", "Events that are over appear here.")
             }
-            items(shown, key = { it.id }) { EventCard(it, now) { onEvent(it.id) } }
-            if (shown.isEmpty()) emptyMessage(
-                when (tab) {
-                    0 -> "No upcoming events right now. Please check back soon."
-                    1 -> "You have not signed up for an event yet."
-                    else -> "No past events."
-                },
-            )
-            item(key = "space") { Text("", Modifier.padding(bottom = 56.dp)) }
         }
     }
 }
 
 @Composable
-fun EventCard(event: Event, now: Instant, onClick: () -> Unit) {
-    SevaCard(onClick = onClick) {
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.Top) {
-            Text(event.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            StatePill(event.stateAt(now))
+fun EventCard(event: Event, now: Instant, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    SevaCard(modifier, onClick, padding = 14.dp) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            DateTile(event)
+            Column(Modifier.weight(1f), Arrangement.spacedBy(5.dp)) {
+                Text(event.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (event.timeText().isNotEmpty()) IconLine(R.drawable.ic_clock, event.timeText())
+                event.locationName?.let { IconLine(R.drawable.ic_map_pin, it) }
+                Row(Modifier.padding(top = 4.dp)) { StatePill(event.stateAt(now)) }
+            }
         }
-        IconLine(Icons.Outlined.CalendarMonth, event.dayText())
-        if (event.timeText().isNotEmpty()) IconLine(Icons.Outlined.Schedule, event.timeText())
-        event.locationName?.let { IconLine(Icons.Outlined.LocationOn, it) }
     }
+}
+
+/** The date as on the website's tickets */
+@Composable
+private fun DateTile(event: Event) = Column(
+    Modifier.width(58.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(14.dp)).padding(vertical = 10.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+) {
+    Text(event.monthText(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+    Text(event.dayNumber(), fontSize = 23.sp, lineHeight = 28.sp, fontWeight = FontWeight.ExtraBold)
+    Text(event.weekdayText(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -120,81 +111,72 @@ private fun StatePill(state: EventState) = when (state) {
     EventState.Cancelled -> Pill("Cancelled", Tone.Bad)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EventSheet(event: Event, model: VolunteerViewModel, onScan: () -> Unit, onClose: () -> Unit) {
-    ModalBottomSheet(onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        EventDetails(event, model, onScan)
-    }
-}
-
-@Composable
-fun EventDetails(event: Event, model: VolunteerViewModel, onScan: () -> Unit) {
+fun EventSheet(event: Event, model: VolunteerViewModel, message: String?, onScan: () -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val state = event.stateAt(rememberNow())
     var askWithdraw by remember { mutableStateOf(false) }
-    Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding(),
-        Arrangement.spacedBy(12.dp),
+    Sheet(
+        message, onClose,
+        actions = {
+            when (state) {
+                EventState.CanRegister -> SevaButton("Register", busy = model.busy) { model.register(event.id) }
+                EventState.CanJoinWaitlist -> SevaButton("Join Waitlist", busy = model.busy) { model.register(event.id) }
+                EventState.CanCheckIn -> SevaButton("Scan QR to Check In", icon = R.drawable.ic_scan_qr_code, onClick = onScan)
+                EventState.CanCheckOut -> SevaButton("Scan QR to Check Out", icon = R.drawable.ic_scan_qr_code, onClick = onScan)
+                else -> Unit
+            }
+            if (event.canWithdraw) SevaButton(
+                if (state == EventState.Waitlisted) "Leave Waitlist" else "Withdraw", kind = ButtonKind.Danger, busy = model.busy,
+            ) { askWithdraw = true }
+        },
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatePill(state)
             event.category?.let { Pill(it) }
         }
-        Text(event.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        IconLine(Icons.Outlined.CalendarMonth, event.dayText())
-        if (event.timeText().isNotEmpty()) IconLine(Icons.Outlined.Schedule, event.timeText())
-        listOfNotNull(event.locationName, event.locationAddress).takeIf { it.isNotEmpty() }?.let {
-            IconLine(Icons.Outlined.LocationOn, it.joinToString(", "))
-        }
-        IconLine(Icons.Outlined.Groups, event.maxVolunteers?.let { "${event.registrations} of $it places taken" } ?: "${event.registrations} signed up")
-        if (state == EventState.CanRegister || state == EventState.CanJoinWaitlist) parseInstant(event.deadline)?.let {
-            IconLine(Icons.Outlined.Timer, "Sign up until ${it.dayAndTimeText()}")
-        }
-        if (event.myStatus == "present") {
-            val times = listOfNotNull(
-                parseInstant(event.checkInTime)?.let { "Checked in ${it.dayAndTimeText()}" },
-                parseInstant(event.checkOutTime)?.let { "Checked out ${it.dayAndTimeText()}" },
-                event.hours?.takeIf { it > 0 }?.let { "${hoursLabel(it)} credited" },
-            )
-            if (times.isNotEmpty()) Text(times.joinToString("\n"), style = MaterialTheme.typography.bodyMedium)
-        }
-        event.description?.takeIf { it.isNotBlank() }?.let { Text(it) }
+        Text(event.title, style = MaterialTheme.typography.headlineSmall)
+        if (state == EventState.Registered) Text(
+            "Check-in opens 30 minutes before the start.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val place = listOfNotNull(event.locationName, event.locationAddress).joinToString(", ")
-            val map = event.mapsLink?.takeIf { it.startsWith("https://") }?.toUri() ?: "geo:0,0".toUri().buildUpon().encodedOpaquePart("0,0?q=" + android.net.Uri.encode(place)).build()
-            if (place.isNotEmpty()) OutlinedButton({ context.openWith(map) }) { Text("Map") }
-            event.contactPhone?.takeIf { it.isNotBlank() }?.let { phone ->
-                OutlinedButton({ context.openWith(android.net.Uri.fromParts("tel", phone, null), Intent.ACTION_DIAL) }) {
-                    Text("Call ${event.contactName ?: "contact"}")
+        val place = listOfNotNull(event.locationName, event.locationAddress).distinct().joinToString(", ")
+        val phone = event.contactPhone?.takeIf { it.isNotBlank() }
+        val deadline = parseInstant(event.deadline)?.takeIf { state == EventState.CanRegister || state == EventState.CanJoinWaitlist }
+        Group(
+            { GroupRow(R.drawable.ic_calendar, event.dayText(), event.timeText().ifEmpty { null }) },
+            if (place.isEmpty()) null else { { GroupRow(R.drawable.ic_map_pin, event.locationName ?: place, event.locationAddress?.takeIf { it != event.locationName }, Tone.Bad, { context.openMap(event, place) }) } },
+            if (event.contactName == null && phone == null) null else {
+                {
+                    GroupRow(
+                        R.drawable.ic_phone, event.contactName ?: "Contact", if (phone != null) "Call $phone" else "Contact person", Tone.Good,
+                        phone?.let { { context.openWith(Uri.fromParts("tel", it, null), Intent.ACTION_DIAL) } },
+                    )
                 }
-            }
-        }
+            },
+            { GroupRow(R.drawable.ic_users, event.maxVolunteers?.let { "${event.registrations} of $it places taken" } ?: "${event.registrations} signed up", tone = Tone.Neutral) },
+            deadline?.let { { GroupRow(R.drawable.ic_timer, "Sign up until ${it.dayAndTimeText()}", tone = Tone.Warning) } },
+        )
 
-        val wide = Modifier.fillMaxWidth()
-        when (state) {
-            EventState.CanRegister -> Button({ model.register(event.id) }, wide, enabled = !model.busy) { Text("Register") }
-            EventState.CanJoinWaitlist -> Button({ model.register(event.id) }, wide, enabled = !model.busy) { Text("Join Waitlist") }
-            EventState.CanCheckIn -> Button(onScan, wide) { Text("Scan QR to Check In") }
-            EventState.CanCheckOut -> Button(onScan, wide) { Text("Scan QR to Check Out") }
-            EventState.Registered -> Text("Check-in opens 30 minutes before the start.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else -> Unit
-        }
-        if (event.canWithdraw) OutlinedButton({ askWithdraw = true }, wide, enabled = !model.busy) {
-            Text(if (state == EventState.Waitlisted) "Leave Waitlist" else "Withdraw")
-        }
+        val times = if (event.myStatus != "present") emptyList() else listOfNotNull(
+            parseInstant(event.checkInTime)?.let { "Checked in ${it.dayAndTimeText()}" },
+            parseInstant(event.checkOutTime)?.let { "Checked out ${it.dayAndTimeText()}" },
+            event.hours?.takeIf { it > 0 }?.let { "${hoursLabel(it)} credited" },
+        )
+        if (times.isNotEmpty()) TextBlock("Your attendance", times.joinToString("\n"))
+        event.description?.takeIf { it.isNotBlank() }?.let { TextBlock("About this activity", it) }
     }
-    if (askWithdraw) AlertDialog(
-        onDismissRequest = { askWithdraw = false },
-        title = { Text("Withdraw from this event?") },
-        text = { Text("Your place goes to the next person on the waitlist.") },
-        confirmButton = {
-            TextButton({
-                askWithdraw = false
-                model.withdraw(event.id)
-            }) { Text("Withdraw", color = MaterialTheme.colorScheme.error) }
+    if (askWithdraw) Confirm(
+        "Withdraw from this event?", "Your place goes to the next person on the waitlist.", "Withdraw",
+        onConfirm = {
+            askWithdraw = false
+            model.withdraw(event.id)
         },
-        dismissButton = { TextButton({ askWithdraw = false }) { Text("Go Back") } },
+        onDismiss = { askWithdraw = false },
     )
 }
+
+private fun Context.openMap(event: Event, place: String) = openWith(
+    event.mapsLink?.takeIf { it.startsWith("https://") }?.toUri()
+        ?: "geo:0,0".toUri().buildUpon().encodedOpaquePart("0,0?q=" + Uri.encode(place)).build(),
+)
