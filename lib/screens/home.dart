@@ -8,14 +8,19 @@ import '../theme.dart';
 import '../widgets/buddy.dart';
 import '../widgets/common.dart';
 import '../widgets/medal.dart';
+import '../widgets/outing_parts.dart';
+import '../widgets/page.dart';
 import 'badges.dart';
+import 'outings.dart';
+import 'scan.dart';
 import 'shell.dart';
+import 'tasks.dart';
 
 class HomeTab extends StatelessWidget {
-  const HomeTab({super.key, required this.state, required this.onRefresh, required this.onBadges});
+  const HomeTab({super.key, required this.state, required this.onRefresh, required this.onBadges, required this.onOutings});
   final DashboardState state;
   final Future<void> Function() onRefresh;
-  final VoidCallback onBadges;
+  final VoidCallback onBadges, onOutings;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +44,7 @@ class HomeTab extends StatelessWidget {
           ],
           if (dashboard != null)
             ..._content(context, dashboard, text, tone)
-          else if (state.problem == null) ...const [_Blank(190), SizedBox(height: 28), _Blank(130), SizedBox(height: 14), _Blank(90)],
+          else if (state.problem == null) ...const [Blank(190), SizedBox(height: 28), Blank(130), SizedBox(height: 14), Blank(90)],
         ],
       ),
     );
@@ -51,11 +56,35 @@ class HomeTab extends StatelessWidget {
         if (dashboard.impact.badges.containsKey(h.name)) h,
     ]..sort((a, b) => (dashboard.impact.badges[b.name] ?? DateTime(0)).compareTo(dashboard.impact.badges[a.name] ?? DateTime(0)));
     final next = nextHonour(dashboard.impact);
+    final now = dashboard.upcoming;
     return [
       _HoursCard(dashboard.impact),
-      const SizedBox(height: 28),
-      _Heading('Badges', action: 'See all', onTap: onBadges),
-      const SizedBox(height: 12),
+      if (now.any((x) => x.isNow(DateTime.now()))) ...[
+        const SizedBox(height: 14),
+        AppButton(
+          'Scan the code',
+          kind: ButtonKind.accent,
+          icon: Icons.qr_code_scanner_rounded,
+          onTap: () => open<void>(context, const ScanScreen()),
+        ),
+      ],
+      Heading('Coming up', action: 'All outings', onTap: onOutings),
+      if (dashboard.upcoming.isEmpty)
+        const Nothing('You have not signed up for anything yet. Have a look at the outings!')
+      else
+        for (final x in dashboard.upcoming)
+          CardRow(
+            title: x.title,
+            lines: [x.time, x.place],
+            leading: DateTile(x.date, bright: true),
+            onTap: () => open<void>(context, OutingScreen(x.id)),
+          ),
+      if (state.tasks.isNotEmpty) ...[
+        Heading('To do', action: 'All tasks', onTap: () => open<void>(context, const MyTasksScreen())),
+        for (final task in state.tasks.take(3)) TaskRow(task, onTap: () => open<void>(context, TaskScreen(task.id))),
+      ],
+      Heading('Badges', action: 'See all', onTap: onBadges),
+      const SizedBox(height: 8),
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         clipBehavior: Clip.none,
@@ -68,20 +97,18 @@ class HomeTab extends StatelessWidget {
           ],
         ),
       ),
-      const SizedBox(height: 28),
-      const _Heading('Coming up'),
-      const SizedBox(height: 12),
-      if (dashboard.upcoming.isEmpty)
-        const _Nothing('Nothing planned yet. The next outing will show up here.')
-      else
-        for (final outing in dashboard.upcoming) _OutingRow(outing, upcoming: true),
-      const SizedBox(height: 28),
-      const _Heading('Where you helped'),
-      const SizedBox(height: 12),
+      const Heading('Where you helped'),
       if (dashboard.history.isEmpty)
         Text('Your first outing will be remembered here.', style: text.bodyMedium?.copyWith(color: tone.soft))
       else
-        for (final outing in dashboard.history) _OutingRow(outing, upcoming: false),
+        for (final x in dashboard.history)
+          CardRow(
+            title: x.title,
+            lines: [weekdayText(x.date)],
+            leading: DateTile(x.date),
+            trailing: x.hours == null ? const SizedBox() : Text('${hoursText(x.hours!)} h', style: text.titleMedium),
+            onTap: () => open<void>(context, OutingScreen(x.id)),
+          ),
     ];
   }
 }
@@ -185,72 +212,9 @@ class _ConfirmEmailState extends State<_ConfirmEmail> {
   );
 }
 
-class _Heading extends StatelessWidget {
-  const _Heading(this.title, {this.action, this.onTap});
-  final String title;
-  final String? action;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-    children: [
-      Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.titleLarge)),
-      if (action != null) TextLink(action!, onTap: onTap),
-    ],
-  );
-}
-
-class _OutingRow extends StatelessWidget {
-  const _OutingRow(this.outing, {required this.upcoming});
-  final Outing outing;
-  final bool upcoming;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme, tone = context.tone;
-    return MergeSemantics(
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: tone.card, borderRadius: BorderRadius.circular(18)),
-        child: Row(
-          spacing: 14,
-          children: [
-            Container(
-              width: 54,
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              decoration: BoxDecoration(color: upcoming ? Brand.yellow : tone.page, borderRadius: BorderRadius.circular(13)),
-              child: Column(
-                children: [
-                  Text('${outing.date.day}', style: text.titleLarge?.copyWith(height: 1.05, color: upcoming ? Brand.ink : null)),
-                  Text(monthText(outing.date), style: text.bodySmall?.copyWith(height: 1.2, color: upcoming ? Brand.ink : null)),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
-                children: [
-                  Text(outing.title, style: text.titleMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
-                  if (upcoming)
-                    Text([outing.time, outing.place].nonNulls.where((x) => x.isNotEmpty).join('\n'), style: text.bodySmall)
-                  else
-                    Text(weekdayText(outing.date), style: text.bodySmall),
-                ],
-              ),
-            ),
-            if (!upcoming && outing.hours != null) Text('${hoursText(outing.hours!)} h', style: text.titleMedium),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Nothing extends StatelessWidget {
-  const _Nothing(this.message);
+/// A friendly word where a list is empty.
+class Nothing extends StatelessWidget {
+  const Nothing(this.message, {super.key});
   final String message;
 
   @override
@@ -263,21 +227,6 @@ class _Nothing extends StatelessWidget {
         const SizedBox(width: 6),
         Expanded(child: Text(message, style: Theme.of(context).textTheme.bodyMedium)),
       ],
-    ),
-  );
-}
-
-/// A grey shape while something loads.
-class _Blank extends StatelessWidget {
-  const _Blank(this.height);
-  final double height;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Loading',
-    child: Container(
-      height: height,
-      decoration: BoxDecoration(color: context.tone.card, borderRadius: BorderRadius.circular(24)),
     ),
   );
 }

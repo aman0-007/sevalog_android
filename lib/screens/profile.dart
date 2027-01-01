@@ -4,7 +4,13 @@ import '../app.dart';
 import '../links.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/page.dart';
+import 'certificates.dart';
+import 'change_password.dart';
+import 'everyone.dart';
+import 'my_details.dart';
 import 'shell.dart';
+import 'tasks.dart';
 
 class ProfileTab extends StatelessWidget {
   const ProfileTab({super.key});
@@ -26,7 +32,16 @@ class ProfileTab extends StatelessWidget {
                   Text(user.email, style: text.bodyLarge?.copyWith(color: tone.soft)),
                 ],
               ),
-            const SizedBox(height: 30),
+            const SizedBox(height: 22),
+            if (user != null && !user.isAdmin) ...[
+              _Link(Icons.badge_outlined, 'My details', const MyDetailsScreen()),
+              _Link(Icons.task_alt_rounded, 'My tasks', const MyTasksScreen()),
+              _Link(Icons.description_outlined, 'Certificates', const CertificatesScreen()),
+              _Link(Icons.groups_outlined, 'Who gives the most', const EveryoneScreen()),
+            ] else
+              _Link(Icons.task_alt_rounded, 'My tasks', const MyTasksScreen()),
+            _Link(Icons.lock_outline_rounded, 'Change password', const ChangePasswordScreen()),
+            const SizedBox(height: 20),
             Choices(
               label: 'Look of the app',
               options: const ['Like the phone', 'Light', 'Dark'],
@@ -56,21 +71,21 @@ class ProfileTab extends StatelessWidget {
   }
 }
 
+class _Link extends StatelessWidget {
+  const _Link(this.icon, this.label, this.page);
+  final IconData icon;
+  final String label;
+  final Widget page;
+
+  @override
+  Widget build(BuildContext context) => CardRow(
+    title: label,
+    leading: Icon(icon, color: context.tone.text),
+    onTap: () => open<void>(context, page),
+  );
+}
+
 Future<void> confirmSignOut(BuildContext context) async {
   final sessions = Services.of(context).api.sessions;
-  final sure = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      backgroundColor: context.tone.page,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      title: Text('Log out?', style: Theme.of(context).textTheme.titleLarge),
-      content: Text('Your hours and badges stay safe.', style: Theme.of(context).textTheme.bodyMedium),
-      actionsAlignment: MainAxisAlignment.end,
-      actions: [
-        TextLink('Stay', onTap: () => Navigator.pop(context, false)),
-        TextLink('Log out', onTap: () => Navigator.pop(context, true)),
-      ],
-    ),
-  );
-  if (sure ?? false) await sessions.signOut();
+  if (await ask(context, 'Log out?', 'Everything you did stays safe.', yes: 'Log out', no: 'Stay')) await sessions.signOut();
 }

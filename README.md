@@ -9,9 +9,12 @@ Both use the same [API](https://github.com/aman0-007/sevalog_backend).
 | --- | --- |
 | Intro, sign up, log in, forgotten password | done |
 | Home with hours and rank, badges, ranks, own details | done |
-| Outings, check-in and check-out with the QR code | next |
-| Tasks, certificates, community, changing own details, notice of a new version | to do |
-| Coordinators and admins | to do |
+| Outings, waitlist, check-in and check-out with the QR code | done |
+| Tasks, certificates, who gives the most, changing own details and password | done |
+| Organisers: outings, check-in code, attendance, tasks, people | done |
+| Notice of a new version, notifications | not there |
+
+Organisers see all statistics on the website, at `/admin`.
 
 ## Try it
 
@@ -67,13 +70,17 @@ The code is ready for iPhone, but it has not been built or tried there. That nee
 ```
 lib/data/api.dart            all requests and the login
 lib/data/session_store.dart  the login token, encrypted by the phone
+lib/data/member_api.dart     what members ask the server
+lib/data/admin_api.dart      what organisers ask the server
 lib/data/honours.dart        the badges and ranks: how they look and how they are earned
 lib/data/rules.dart          checks of the forms, the same as on the server
 lib/theme.dart               colours, letters, light and dark
 lib/widgets/buddy.dart       the friends: drawn by code, so they can move
 lib/widgets/medal.dart       the badges, drawn by code
 lib/widgets/common.dart      buttons, fields, cards: use these for new screens
-lib/screens/                 one file per screen
+lib/widgets/page.dart        pages that load something, lists, sheets, questions
+lib/widgets/form.dart        forms that show what the server refuses at the right field
+lib/screens/                 one file per screen, organisers in admin/
 ```
 
 - The server decides. The app only hides what would be refused.

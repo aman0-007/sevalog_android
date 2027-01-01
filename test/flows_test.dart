@@ -278,15 +278,6 @@ void main() {
     expect(find.text('Dadar beach clean-up'), findsOneWidget);
   });
 
-  testWidgets('admins are told that their screens come later', (tester) async {
-    phone(tester);
-    final fake = FakeServer(role: 'admin');
-    await fake.start(tester, signedIn: true);
-    await tester.pumpAndSettle();
-    expect(find.text('Hello Asha'), findsOneWidget);
-    expect(fake.requests, isEmpty);
-  });
-
   test('a broken storage means signing in again', () async {
     final fake = FakeServer();
     fake.vault.values['session'] = '{"token":1}';

@@ -25,10 +25,19 @@ class MemoryVault implements Vault {
 
 typedef Answer = (int status, Object body);
 
-Json user({String role = 'volunteer', bool verified = true}) => {
+Answer ok([Object? data, int? total]) => (
+  200,
+  {
+    'success': true,
+    'data': data,
+    if (total != null) 'pagination': {'totalRecords': total, 'pageSize': 50, 'currentPage': 1, 'totalPages': 1},
+  },
+);
+
+Json user({String role = 'volunteer', bool verified = true, String? level}) => {
   'userId': 'u1',
   'role': role,
-  'adminLevel': null,
+  'adminLevel': level ?? (role == 'admin' ? 'full' : null),
   'firstName': 'Asha',
   'lastName': 'Rao',
   'email': 'asha@example.com',
@@ -67,10 +76,11 @@ Json dashboard({String hours = '38.50', int activities = 11}) => {
 
 /// The app with a server made of functions. [requests] remembers what was asked.
 class FakeServer {
-  FakeServer({this.verified = true, this.role = 'volunteer'});
+  FakeServer({this.verified = true, this.role = 'volunteer', this.level});
 
   final bool verified;
   final String role;
+  final String? level;
   final vault = MemoryVault();
   final requests = <http.Request>[];
   bool offline = false;
@@ -80,7 +90,7 @@ class FakeServer {
   late final api = Api('https://test.invalid/api', sessions, client: MockClient(_answer));
   late Settings settings;
 
-  Json get session => {'token': 't1', 'user': user(role: role, verified: verified)};
+  Json get session => {'token': 't1', 'user': user(role: role, verified: verified, level: level)};
   Json body(int index) => jsonDecode(requests[index].body) as Json;
   List<String> get paths => [for (final r in requests) '${r.method} ${r.url.path.substring(4)}'];
 
@@ -90,10 +100,10 @@ class FakeServer {
     final path = request.url.path.substring(4);
     final body = request.body.isEmpty ? <String, dynamic>{} : jsonDecode(request.body) as Json;
     final (status, answer) =
-        answers[path]?.call(body) ??
+        (answers['${request.method} $path'] ?? answers[path])?.call(body) ??
         switch (path) {
           '/auth/login' || '/auth/register' => (200, {'success': true, 'data': session}),
-          '/auth/me' => (200, {'success': true, 'data': user(role: role, verified: verified)}),
+          '/auth/me' => (200, {'success': true, 'data': user(role: role, verified: verified, level: level)}),
           '/auth/forgot-password' => (200, {'success': true, 'message': 'sent'}),
           '/volunteer/dashboard' => (200, {'success': true, 'data': dashboard()}),
           _ => (404, {'success': false, 'message': 'Not found'}),
@@ -135,6 +145,42 @@ Finder field(String label) => find.descendant(
   of: find.ancestor(of: find.text(label), matching: find.byType(Column)).first,
   matching: find.byType(EditableText),
 );
+
+extension Pages on WidgetTester {
+  /// Opens a page above the ones that are open.
+  Future<void> show(Widget page) async {
+    open<void>(element(find.byType(Scaffold).first), page).ignore();
+    await pumpAndSettle();
+  }
+
+  /// Ends the clocks of the app before the test ends.
+  Future<void> stop() => pumpWidget(const SizedBox());
+}
+
+typedef Start = Future<void> Function(WidgetTester tester, FakeServer fake);
+typedef Shot = Future<void> Function(WidgetTester tester, String name);
+
+/// A usual phone, a small one with large letters, and a dark one.
+void forEveryPhone(void Function(String kind, Start start, Shot shot) tests) {
+  for (final (kind, size, text, theme) in [
+    ('phone', const Size(390, 844), 1.0, ThemeMode.light),
+    ('small', const Size(320, 568), 1.3, ThemeMode.light),
+    ('dark', const Size(390, 844), 1.0, ThemeMode.dark),
+  ]) {
+    tests(
+      kind,
+      (tester, fake) async {
+        phone(tester, size: size, text: text);
+        await fake.start(tester, signedIn: true, theme: theme);
+        await tester.pumpAndSettle();
+      },
+      (tester, name) async {
+        await tester.pumpAndSettle();
+        await expectLater(find.byType(HumblooApp), matchesGoldenFile('screens/$name-$kind.png'));
+      },
+    );
+  }
+}
 
 /// The pictures use the real letters and icons.
 Future<void> loadFonts() async {

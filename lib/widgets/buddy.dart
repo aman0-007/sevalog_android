@@ -288,13 +288,15 @@ class BuddyPainter extends CustomPainter {
     switch (wear) {
       case Wear.nothing:
         break;
-      case Wear.spark:
+      case Wear.heart:
+        // On the chest, and beating for others
+        final c = Offset(0, -h * .24), r = w * .17;
         canvas.drawPath(
-          Path()..addPolygon([
-            Offset(w * .07, top - w * .40), Offset(-w * .15, top - w * .15), Offset(-w * .01, top - w * .15), //
-            Offset(-w * .07, top + w * .06), Offset(w * .16, top - w * .22), Offset(w * .02, top - w * .22),
-          ], true),
-          fill,
+          Path()
+            ..moveTo(c.dx, c.dy + r)
+            ..cubicTo(c.dx - r * 1.9, c.dy - r * .15, c.dx - r * .95, c.dy - r * 1.45, c.dx, c.dy - r * .45)
+            ..cubicTo(c.dx + r * .95, c.dy - r * 1.45, c.dx + r * 1.9, c.dy - r * .15, c.dx, c.dy + r),
+          Paint()..color = Brand.red,
         );
       case Wear.lamp:
         final ray = Paint()

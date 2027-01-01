@@ -116,9 +116,9 @@ List<Honour> allHonours(Impact impact) => [
 ];
 
 /// What the friend wears at each rank.
-enum Wear { nothing, spark, lamp, flame, rosette, crown, diamond }
+enum Wear { nothing, rosette, lamp, heart, flame, crown, diamond }
 
-/// The ranks of the server (table "ranks").
+/// The ranks of the server (table "ranks"). They are found by the hours, never by the name.
 class Rank {
   const Rank(this.name, this.fromHours, this.wear, this.color);
   final String name;
@@ -130,11 +130,11 @@ class Rank {
 }
 
 const ranks = [
-  Rank('Neev Initiate', 0, Wear.nothing, Brand.blue),
-  Rank('Spark of Change', 15, Wear.spark, Brand.red),
-  Rank('Guiding Light', 30, Wear.lamp, Brand.green),
-  Rank('Values Catalyst', 45, Wear.flame, Brand.pink),
-  Rank('Neev Ambassador', 60, Wear.rosette, Brand.yellow),
-  Rank('Neev Luminary', 80, Wear.crown, Brand.blue),
-  Rank('Neev Visionary', 100, Wear.diamond, Brand.red),
+  Rank('New Friend', 0, Wear.nothing, Brand.blue),
+  Rank('Helping Hand', 15, Wear.rosette, Brand.red),
+  Rank('Steady Light', 30, Wear.lamp, Brand.green),
+  Rank('Warm Heart', 45, Wear.heart, Brand.pink),
+  Rank('Torchbearer', 60, Wear.flame, Brand.yellow),
+  Rank('Community Pillar', 80, Wear.crown, Brand.blue),
+  Rank('Living Example', 100, Wear.diamond, Brand.red),
 ];

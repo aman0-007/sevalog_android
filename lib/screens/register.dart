@@ -11,6 +11,7 @@ import '../links.dart';
 import '../theme.dart';
 import '../widgets/buddy.dart';
 import '../widgets/common.dart';
+import '../widgets/form.dart';
 import 'login.dart';
 
 /// Registration in five short steps. Every step is checked before the next one opens.
@@ -166,7 +167,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       'email': _value(_F.email),
       'password': _text[_F.password]!.text,
       'phoneNumber': Rules.compactPhone(_value(_F.phone)),
-      'dateOfBirth': '${birthday.year}-${'${birthday.month}'.padLeft(2, '0')}-${'${birthday.day}'.padLeft(2, '0')}',
+      'dateOfBirth': isoDay(birthday),
       'gender': _gender,
       'bloodGroup': _bloodGroup,
       _student ? 'collegeName' : 'profession': _value(_student ? _F.college : _F.profession),
@@ -206,17 +207,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   Future<void> _pickBirthday() async {
     FocusScope.of(context).unfocus();
-    final now = DateTime.now();
-    final last = Rules.youngest(now);
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _birthday ?? DateTime(now.year - 19),
-      firstDate: Rules.oldest(now),
-      lastDate: last,
-      initialDatePickerMode: _birthday == null ? DatePickerMode.year : DatePickerMode.day,
-      helpText: 'Your date of birth',
-      fieldLabelText: 'Date of birth',
-    );
+    final picked = await pickBirthday(context, _birthday);
     if (picked != null && mounted) {
       setState(() {
         _birthday = picked;
@@ -301,11 +292,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ),
     ],
     1 => [
-      _BirthdayField(value: _birthday, error: _errors[_F.birthday], onTap: _pickBirthday),
+      PickerField(
+        label: 'Date of birth',
+        value: _birthday == null ? null : dayText(_birthday!),
+        hint: 'Choose a day',
+        help: 'You can join from 14 to 60 years.',
+        error: _errors[_F.birthday],
+        onTap: _pickBirthday,
+      ),
       const SizedBox(height: 22),
       Choices(
         label: 'Gender',
-        options: const ['Female', 'Male', 'Other'],
+        options: genderWords,
         chosen: {?_gender},
         error: _errors[_F.gender],
         onTap: (x) => setState(() {
@@ -316,7 +314,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       const SizedBox(height: 22),
       Choices(
         label: 'Blood group',
-        options: const ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'],
+        options: bloodGroups,
         chosen: {?_bloodGroup},
         error: _errors[_F.bloodGroup],
         onTap: (x) => setState(() {
@@ -364,11 +362,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ),
     ],
     _ => [
-      _several('I like', const ['Environment', 'Education', 'Healthcare'], _interests),
-      _several('I can', const ['Teaching', 'First Aid', 'Social Media', 'Event Mgmt'], _skills),
-      _several('I speak', const ['English', 'Hindi', 'Marathi', 'Gujarati'], _languages),
+      _several('I like', interestWords, _interests),
+      _several('I can', skillWords, _skills),
+      _several('I speak', languageWords, _languages),
       _field(_F.password, 'Choose a password', secret: true, autofill: const [AutofillHints.newPassword]),
-      _Strength(Rules.passwordStrength(_text[_F.password]!.text)),
+      PasswordStrength(Rules.passwordStrength(_text[_F.password]!.text)),
       _field(_F.repeat, 'Password again', secret: true, autofill: const [AutofillHints.newPassword]),
       TextLink('How we use your details', onTap: () => openPage(privacyPage)),
     ],
@@ -473,59 +471,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 }
 
-class _BirthdayField extends StatelessWidget {
-  const _BirthdayField({required this.value, required this.error, required this.onTap});
-  final DateTime? value;
-  final String? error;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final tone = context.tone, text = Theme.of(context).textTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Date of birth', style: text.titleMedium),
-        const SizedBox(height: 7),
-        Material(
-          color: tone.card,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: error == null ? BorderSide.none : BorderSide(color: tone.error, width: 1.6),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      value == null ? 'Choose a day' : dayText(value!),
-                      style: text.bodyLarge?.copyWith(color: value == null ? tone.soft : null),
-                    ),
-                  ),
-                  Icon(Icons.calendar_today_rounded, size: 20, color: tone.soft),
-                ],
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Text(
-            error ?? 'You can join from 14 to 60 years.',
-            style: text.bodySmall?.copyWith(color: error == null ? null : tone.error),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Strength extends StatelessWidget {
-  const _Strength(this.level);
+class PasswordStrength extends StatelessWidget {
+  const PasswordStrength(this.level, {super.key});
   final int level;
 
   @override
@@ -553,4 +500,25 @@ class _Strength extends StatelessWidget {
       ),
     );
   }
+}
+
+const interestWords = ['Environment', 'Education', 'Healthcare'];
+const skillWords = ['Teaching', 'First Aid', 'Social Media', 'Event Mgmt'];
+const languageWords = ['English', 'Hindi', 'Marathi', 'Gujarati'];
+const genderWords = ['Female', 'Male', 'Other'];
+const bloodGroups = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+
+Future<DateTime?> pickBirthday(BuildContext context, DateTime? current) {
+  final now = DateTime.now(), first = Rules.oldest(now), last = Rules.youngest(now);
+  // An older account may have a date outside of today's limits
+  final fits = current != null && !current.isBefore(first) && !current.isAfter(last);
+  return showDatePicker(
+    context: context,
+    initialDate: fits ? current : DateTime(now.year - 19),
+    firstDate: first,
+    lastDate: last,
+    initialDatePickerMode: fits ? DatePickerMode.day : DatePickerMode.year,
+    helpText: 'Your date of birth',
+    fieldLabelText: 'Date of birth',
+  );
 }

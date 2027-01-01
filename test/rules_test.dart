@@ -1,9 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:humbloo/data/honours.dart';
 import 'package:humbloo/data/models.dart';
+import 'package:humbloo/data/outings.dart';
+import 'package:humbloo/data/people.dart';
+import 'package:humbloo/data/qr_code.dart';
 import 'package:humbloo/data/rules.dart';
 import 'package:humbloo/screens/badges.dart';
 
+import 'fixtures.dart';
 import 'support.dart';
 
 void main() {
@@ -58,6 +62,36 @@ void main() {
     expect(data.history.first.hours, 4);
     expect(const Dashboard().impact.hours, 0);
     expect(Dashboard.fromJson({}).upcoming, isEmpty);
+  });
+
+  test('the log of the server is said in simple words', () {
+    final log = steps([
+      {'action': 'Earned the "Century Club" badge! 🎉', 'timestamp': '2026-12-20T08:30:00.000Z', 'first_name': 'Asha'},
+      {'action': 'Volunteer registration completed', 'timestamp': '2026-12-20T08:30:00.000Z'},
+      {'action': 'Something new', 'timestamp': '2026-12-20T08:30:00.000Z'},
+    ]);
+    expect([for (final x in log) x.what], ['Earned the badge Century Club', 'Signed up', 'Something new']);
+    expect(newsText({'action': 'Event Cancelled', 'event_title': 'Beach'}), 'Beach is cancelled');
+  });
+
+  test('an outing knows in Indian time what is possible', () {
+    final now = DateTime.now();
+    Event at(Duration start, {String status = 'published'}) => Event(event('e', 'x', start, status: status));
+    expect(at(const Duration(minutes: 20)).canShowCheckIn(now), isTrue);
+    expect(at(const Duration(minutes: 40)).canShowCheckIn(now), isFalse);
+    expect(at(const Duration(minutes: 20)).canShowCheckOut(now), isFalse);
+    expect(at(const Duration(days: -1)).canComplete(now), isTrue);
+    expect(at(const Duration(days: 1)).canComplete(now), isFalse);
+    expect(at(const Duration(days: -1), status: 'draft').canPublish(now), isFalse);
+    expect(inIndia(DateTime(2027, 1, 10), '07:00').toUtc(), DateTime.utc(2027, 1, 10, 1, 30));
+  });
+
+  test('only codes of an outing are sent to the server', () {
+    expect(QrCode.parse(qrToken('checkin'))!.isCheckIn, isTrue);
+    expect(QrCode.parse(qrToken('checkout'))!.isCheckIn, isFalse);
+    for (final wrong in ['', 'https://example.org', 'a.b.c', qrToken('other')]) {
+      expect(QrCode.parse(wrong), isNull, reason: wrong);
+    }
   });
 
   test('badges say what is missing', () {

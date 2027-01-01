@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'models.dart';
@@ -28,26 +29,29 @@ class Api {
   final SessionStore sessions;
   final http.Client _client;
 
+  /// Counts what was changed on the server. Open pages load again when it goes up.
+  final changes = ValueNotifier(0);
+
   static const _patience = Duration(seconds: 25);
 
   Future<void> signIn(String email, String password) async =>
-      _start(await _send('POST', '/auth/login', body: {'email': email.trim(), 'password': password}, signedIn: false));
+      _start(await send('POST', '/auth/login', body: {'email': email.trim(), 'password': password}, signedIn: false));
 
   /// Creates the account and signs in.
-  Future<void> register(Json profile) async => _start(await _send('POST', '/auth/register', body: profile, signedIn: false));
+  Future<void> register(Json profile) async => _start(await send('POST', '/auth/register', body: profile, signedIn: false));
 
   Future<void> _start(Json answer) => sessions.save(Session.fromJson(answer['data'] as Json));
 
   /// The answer is the same whether or not the account exists.
-  Future<void> requestPasswordReset(String email) => _send('POST', '/auth/forgot-password', body: {'email': email.trim()}, signedIn: false);
+  Future<void> requestPasswordReset(String email) => send('POST', '/auth/forgot-password', body: {'email': email.trim()}, signedIn: false);
 
-  Future<String> resendVerification() async => '${(await _send('POST', '/auth/resend-verification'))['message']}';
+  Future<String> resendVerification() async => '${(await send('POST', '/auth/resend-verification'))['message']}';
 
   /// Picks up a changed name or a confirmed email address.
   Future<void> refreshUser() async {
     final before = sessions.value;
     if (before == null) return;
-    final user = User.fromJson((await _send('GET', '/auth/me'))['data'] as Json);
+    final user = User.fromJson((await send('GET', '/auth/me'))['data'] as Json);
     if (sessions.value?.token == before.token && jsonEncode(user.toJson()) != jsonEncode(before.user.toJson())) {
       await sessions.save(Session(before.token, user));
     }
@@ -57,7 +61,7 @@ class Api {
   Future<({Dashboard dashboard, bool saved})> dashboard() async {
     final token = sessions.value?.token;
     try {
-      final data = (await _send('GET', '/volunteer/dashboard'))['data'] as Json;
+      final data = (await send('GET', '/volunteer/dashboard'))['data'] as Json;
       final dashboard = Dashboard.fromJson(data);
       if (token != null) await sessions.saveDashboard(data, token: token);
       return (dashboard: dashboard, saved: false);
@@ -68,7 +72,10 @@ class Api {
     }
   }
 
-  Future<Json> _send(String method, String path, {Json? body, bool signedIn = true}) async {
+  Future<List<Json>> list(String path) async => ((await send('GET', path))['data'] as List).cast<Json>();
+
+  /// One request. The calls for members and organisers are in member_api.dart and admin_api.dart.
+  Future<Json> send(String method, String path, {Json? body, bool signedIn = true}) async {
     final token = signedIn ? sessions.value?.token : null;
     final request = http.Request(method, Uri.parse('$baseUrl$path'));
     if (token != null) request.headers['Authorization'] = 'Bearer $token';
@@ -94,7 +101,10 @@ class Api {
       if (sessions.value?.token == token) await sessions.signOut();
       throw const ApiException('You were signed out. Please log in again.', 'SESSION_ENDED');
     }
-    if (answer.statusCode ~/ 100 == 2 && envelope != null) return envelope;
+    if (answer.statusCode ~/ 100 == 2 && envelope != null) {
+      if (method != 'GET' && !path.startsWith('/auth/')) changes.value++;
+      return envelope;
+    }
     if (envelope?['message'] case final String message) {
       throw ApiException(message, envelope?['code'] as String?, {
         for (final error in envelope?['errors'] as List? ?? const [])
@@ -106,5 +116,15 @@ class Api {
           ? 'Too many attempts. Please wait a few minutes.'
           : 'Humbloo is not available right now. Please try again later.',
     );
+  }
+}
+
+/// Two answers at the same time. When one fails, its problem is the problem of both.
+Future<(A, B)> both<A, B>(Future<A> a, Future<B> b) async {
+  try {
+    return await (a, b).wait;
+  } on ParallelWaitError<(A?, B?), (AsyncError?, AsyncError?)> catch (failed) {
+    final error = failed.errors.$1 ?? failed.errors.$2!;
+    Error.throwWithStackTrace(error.error, error.stackTrace);
   }
 }

@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data/api.dart';
 import 'data/models.dart';
-import 'screens/admin_soon.dart';
+import 'screens/admin/admin_shell.dart';
 import 'screens/intro.dart';
 import 'screens/shell.dart';
 import 'screens/welcome.dart';
@@ -33,12 +33,12 @@ class HumblooApp extends StatefulWidget {
 
 class _HumblooAppState extends State<HumblooApp> {
   final _navigator = GlobalKey<NavigatorState>();
-  String? _token;
+  String? _userId;
 
   @override
   void initState() {
     super.initState();
-    _token = widget.api.sessions.value?.token;
+    _userId = widget.api.sessions.value?.user.id;
     widget.api.sessions.addListener(_onSession);
   }
 
@@ -50,9 +50,9 @@ class _HumblooAppState extends State<HumblooApp> {
 
   /// Signing in or out closes the pages that are open, and the first page shows the right screen.
   void _onSession() {
-    final token = widget.api.sessions.value?.token;
-    if (token == _token) return;
-    _token = token;
+    final userId = widget.api.sessions.value?.user.id;
+    if (userId == _userId) return;
+    _userId = userId;
     _navigator.currentState?.popUntil((route) => route.isFirst);
   }
 
@@ -74,8 +74,8 @@ class _HumblooAppState extends State<HumblooApp> {
           builder: (context, session, _) => AnimatedSwitcher(
             duration: Duration(milliseconds: isCalm(context) ? 0 : 350),
             child: switch (session) {
-              Session(:final user) when user.role == 'admin' => AdminSoon(key: const ValueKey('admin'), user: user),
-              Session(:final token) => Shell(key: ValueKey(token)),
+              Session(:final user) when user.isAdmin => AdminShell(key: ValueKey(user.id)),
+              Session(:final user) => MemberShell(key: ValueKey(user.id)),
               null when !widget.settings.introSeen => const IntroScreen(key: ValueKey('intro')),
               null => const WelcomeScreen(key: ValueKey('welcome')),
             },
