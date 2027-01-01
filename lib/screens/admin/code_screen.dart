@@ -8,9 +8,11 @@ import '../../app.dart';
 import '../../data/admin_api.dart';
 import '../../data/api.dart';
 import '../../data/outings.dart';
+import '../../data/sound.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/page.dart';
+import 'listening.dart';
 
 /// The code that volunteers scan. Every code works for 30 seconds only, so a new one comes before that.
 class CodeScreen extends StatefulWidget {
@@ -69,12 +71,17 @@ class _CodeScreenState extends State<CodeScreen> with WidgetsBindingObserver {
         _token = code.token;
         _problem = null;
       });
-      final event = await api.event(widget.event.id);
-      if (mounted && round == _round) setState(() => _event = event);
+      await _count();
     } on ApiException catch (error) {
       if (mounted && round == _round) setState(() => _problem = error.message);
     }
     if (mounted && round == _round) _next = Timer(wait, _renew);
+  }
+
+  /// How many are here now.
+  Future<void> _count() async {
+    final event = await Services.of(context).api.event(widget.event.id);
+    if (mounted) setState(() => _event = event);
   }
 
   @override
@@ -137,6 +144,14 @@ class _CodeScreenState extends State<CodeScreen> with WidgetsBindingObserver {
           textAlign: TextAlign.center,
           style: text.bodyMedium?.copyWith(color: tone.soft),
         ),
+        if (hasSound) ...[
+          const SizedBox(height: 18),
+          ListeningCard(
+            eventId: widget.event.id,
+            checkIn: _checkIn,
+            onCounted: () => _count().catchError((Object error) => debugPrint('Count: $error')),
+          ),
+        ],
       ],
     );
   }

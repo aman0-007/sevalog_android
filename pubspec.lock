@@ -365,6 +365,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "7.5.1"
+  noctule:
+    dependency: "direct main"
+    description:
+      name: noctule
+      sha256: e886eba435bb60b7b50075ab94f5c6a2e8e725dc62acfda1e7aecaf79d0769e9
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.3.0"
   objective_c:
     dependency: transitive
     description:

@@ -181,6 +181,8 @@ const _words = {
   'Volunteer withdrew from event': 'Withdrew',
   'Volunteer checked in via QR': 'Checked in',
   'Volunteer checked out via QR': 'Checked out',
+  'Volunteer checked in by sound': 'Checked in by saying hi',
+  'Volunteer checked out by sound': 'Checked out by saying hi',
   'Check-in QR Generated': 'Check-in code shown',
   'Checkout QR Generated': 'Check-out code shown',
   'Attendance updated': 'Attendance corrected',

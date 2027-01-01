@@ -5,9 +5,11 @@ import '../data/api.dart';
 import '../data/member_api.dart';
 import '../data/models.dart';
 import '../data/outings.dart';
+import '../data/sound.dart';
 import '../widgets/common.dart';
 import '../widgets/outing_parts.dart';
 import '../widgets/page.dart';
+import 'hello.dart';
 import 'home.dart';
 import 'scan.dart';
 
@@ -93,7 +95,7 @@ class OutingScreen extends StatelessWidget {
           PageTitle(event.title),
           const SizedBox(height: 18),
           if (state == MyState.signedUp) ...[
-            const Notice('Checking in opens 30 minutes before the start. Scan the code that the organiser shows you.'),
+            const Notice('Checking in opens 30 minutes before the start. The organiser’s phone shows you the code.'),
             const SizedBox(height: 14),
           ],
           if (state == MyState.waiting) ...[
@@ -138,12 +140,20 @@ class OutingScreen extends StatelessWidget {
           ),
           _ => null,
         };
+        final canSayHi = hasSound && (state == MyState.canCheckIn || state == MyState.canCheckOut);
         if (main == null && !event.canWithdraw) return null;
         return Column(
           mainAxisSize: MainAxisSize.min,
           spacing: 10,
           children: [
             ?main,
+            if (canSayHi)
+              AppButton(
+                state == MyState.canCheckIn ? 'Say hi to check in' : 'Say hi to check out',
+                kind: ButtonKind.quiet,
+                icon: Icons.waving_hand_outlined,
+                onTap: () => open<void>(context, HelloScreen(event)),
+              ),
             if (event.canWithdraw)
               ActButton(
                 state == MyState.waiting ? 'Leave the waitlist' : 'I can’t come',

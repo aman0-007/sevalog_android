@@ -12,6 +12,10 @@ class Settings extends ChangeNotifier {
   ThemeMode get theme => ThemeMode.values.asNameMap()[_prefs.getString('theme')] ?? ThemeMode.system;
   Future<void> setTheme(ThemeMode mode) => _change(() => _prefs.setString('theme', mode.name));
 
+  /// Whether the organiser's phone listens while it shows the QR code.
+  bool get listens => _prefs.getBool('listens') ?? false;
+  Future<void> setListens(bool on) => _change(() => _prefs.setBool('listens', on));
+
   Future<void> _change(Future<bool> Function() write) async {
     await write();
     notifyListeners();

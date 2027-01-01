@@ -1,3 +1,5 @@
+import 'package:noctule/noctule.dart';
+
 import 'api.dart';
 import 'models.dart';
 import 'outings.dart';
@@ -36,6 +38,22 @@ extension AdminApi on Api {
   Future<({String token, Duration fresh})> qrCode(String eventId, {required bool checkIn}) async {
     final data = (await send('GET', '/admin/events/$eventId/qr-token?type=${checkIn ? 'checkin' : 'checkout'}'))['data'] as Json;
     return (token: data['token'] as String, fresh: Duration(milliseconds: wholeNumber(data['refreshIntervalMs'])));
+  }
+
+  /// Recognises everybody who says hi at this outing. It is a secret, so it stays in memory.
+  Future<IssuerKey> soundKey(String eventId) async =>
+      IssuerKey.fromJson((await send('GET', '/admin/events/$eventId/sound-key'))['data'] as Json);
+
+  /// Checks in or out the person with this number in the sound.
+  Future<({String name, String firstName, bool already})> soundCheck(String eventId, int number, {required bool checkIn}) async {
+    final data =
+        (await send(
+              'POST',
+              '/admin/events/$eventId/sound-check',
+              body: {'type': checkIn ? 'checkin' : 'checkout', 'subject_id': number},
+            ))['data']
+            as Json;
+    return (name: '${data['first_name']} ${data['last_name']}', firstName: data['first_name'] as String, already: data['already'] as bool);
   }
 
   Future<void> saveAttendance(String eventId, String attendanceId, Json changes) =>

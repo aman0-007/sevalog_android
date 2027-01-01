@@ -1,3 +1,5 @@
+import 'package:noctule/noctule.dart';
+
 import 'api.dart';
 import 'models.dart';
 import 'outings.dart';
@@ -20,6 +22,10 @@ extension MemberApi on Api {
     final answer = await send('POST', '/volunteer/events/${code.isCheckIn ? 'check-in' : 'check-out'}', body: {'token': code.token});
     return number((answer['data'] as Json)['hours_logged']) ?? 0;
   }
+
+  /// The key with which this phone says hi. It is a secret, so it stays in memory.
+  Future<TokenKey> soundTicket(String eventId) async =>
+      TokenKey.fromJson((await send('GET', '/volunteer/events/$eventId/sound-ticket'))['data'] as Json);
 
   Future<List<SevaTask>> myTasks() async => [for (final x in await list('/volunteer/tasks?limit=200')) SevaTask(x)];
   Future<SevaTask> myTask(String id) async => SevaTask((await send('GET', '/volunteer/tasks/$id'))['data'] as Json);

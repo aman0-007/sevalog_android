@@ -65,34 +65,7 @@ class _ScanScreenState extends State<ScanScreen> {
     final text = Theme.of(context).textTheme;
     final done = _done;
     if (done != null) {
-      return FormPage(
-        footer: AppButton('Done', onTap: () => Navigator.pop(context)),
-        children: [
-          const SizedBox(height: 90),
-          Center(
-            child: Buddy(color: done.isCheckIn ? Brand.green : Brand.red, width: 120, arms: Arms.up, mood: Mood.joy),
-          ),
-          const SizedBox(height: 34),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              done.isCheckIn
-                  ? 'You’re here!'
-                  : done.hours > 0
-                  ? '${hoursText(done.hours)} hours are yours'
-                  : 'You’re checked out',
-              textAlign: TextAlign.center,
-              style: text.displaySmall,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            done.isCheckIn ? 'Please scan again before you leave, so that your hours count.' : 'Thank you for today. Get home safely.',
-            textAlign: TextAlign.center,
-            style: text.bodyLarge?.copyWith(color: context.tone.soft),
-          ),
-        ],
-      );
+      return CheckedPage(isCheckIn: done.isCheckIn, hours: done.hours);
     }
     return FormPage(
       header: const Align(alignment: Alignment.centerLeft, child: BackArrow()),
@@ -120,6 +93,48 @@ class _ScanScreenState extends State<ScanScreen> {
         ),
         const SizedBox(height: 18),
         if (_problem != null) Notice(_problem!, isError: true),
+      ],
+    );
+  }
+}
+
+/// It worked: said after a scan and after a hello by sound.
+class CheckedPage extends StatelessWidget {
+  const CheckedPage({super.key, required this.isCheckIn, required this.hours, this.picture});
+  final bool isCheckIn;
+  final double hours;
+  final Widget? picture;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return FormPage(
+      footer: AppButton('Done', onTap: () => Navigator.pop(context)),
+      children: [
+        SizedBox(height: picture == null ? 90 : 60),
+        picture ??
+            Center(
+              child: Buddy(color: isCheckIn ? Brand.green : Brand.red, width: 120, arms: Arms.up, mood: Mood.joy),
+            ),
+        const SizedBox(height: 34),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            isCheckIn
+                ? 'You’re here!'
+                : hours > 0
+                ? '${hoursText(hours)} hours are yours'
+                : 'You’re checked out',
+            textAlign: TextAlign.center,
+            style: text.displaySmall,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          isCheckIn ? 'Please check out before you leave, so that your hours count.' : 'Thank you for today. Get home safely.',
+          textAlign: TextAlign.center,
+          style: text.bodyLarge?.copyWith(color: context.tone.soft),
+        ),
       ],
     );
   }
