@@ -1,11 +1,17 @@
+.dart_tool/
+.flutter-plugins*
 .gradle/
-build/
-.idea/
 .kotlin/
+.idea/
 *.iml
+build/
+dist/
 local.properties
+# Drawn again by every test run
+test/screens/
+test/failures/
 # Signing keys must never be committed
 *.jks
 *.keystore
 *.base64
-dist/
+key.properties

@@ -1,0 +1,35 @@
+name: humbloo
+description: Humbloo, the app for volunteers.
+publish_to: none
+# The release workflow sets the real version.
+version: 0.0.1+1
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_secure_storage: ^11.2.0
+  http: ^1.7.0
+  material_ui: ^1.1.0
+  shared_preferences: ^2.5.6
+  url_launcher: ^6.3.3
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  fonts:
+    - family: Familjen Grotesk
+      fonts:
+        - asset: assets/fonts/FamiljenGrotesk-Regular.ttf
+        - asset: assets/fonts/FamiljenGrotesk-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/FamiljenGrotesk-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/FamiljenGrotesk-Bold.ttf
+          weight: 700

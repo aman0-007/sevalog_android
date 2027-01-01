@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 
 sdk="${ANDROID_HOME:?ANDROID_HOME is not set}"
 tools="$sdk/build-tools/$(ls "$sdk/build-tools" | sort -V | tail -1)"
-apk=app/build/outputs/apk/release/app-release.apk
+apk=build/app/outputs/flutter-apk/app-release.apk
 
 "$tools/apksigner" verify --print-certs "$apk" | grep "SHA-256"
 
