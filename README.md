@@ -1,7 +1,7 @@
 # Humbloo app
 
-The app for the students and coordinators of Humbloo, for Android and iPhone. The [website](https://github.com/aman0-007/sevalog) is for visitors only.
-Both use the same [API](https://github.com/aman0-007/sevalog_backend).
+The app for the students and coordinators of Humbloo, for Android and iPhone. The [website](https://github.com/aman0-007/humbloo) is for visitors only.
+Both use the same [API](https://github.com/aman0-007/humbloo_backend).
 
 [Flutter](https://docs.flutter.dev/get-started/install) 3.50.4. Android 8 or newer.
 
@@ -62,7 +62,7 @@ The secrets come from the API for one outing at a time and are never stored on t
 
 GitHub: **Actions > Release > Run workflow**, and enter a version that is higher than the last one, such as `1.0.1`.
 The workflow tests, signs and publishes the app. The website's download button then leads to it:
-`https://github.com/aman0-007/sevalog_android/releases/latest/download/SevaLog.apk`
+`https://github.com/aman0-007/humbloo_android/releases/latest/download/SevaLog.apk`
 
 The repository must be public. Otherwise volunteers cannot download the file.
 
